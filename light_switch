@@ -1,0 +1,161 @@
+# Creating a single-file interactive light switch HTML and saving it to /mnt/data/light_switch.html
+html = r"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Light Switch — Toggle the Bulb</title>
+<style>
+  :root{
+    --bg:#0b1220;
+    --card:#0f1724;
+    --accent:#ffd166;
+    --muted:#94a3b8;
+  }
+  html,body{height:100%;margin:0;font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Roboto,"Helvetica Neue",Arial;}
+  body{display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,var(--bg),#041226);color:#e6eef8;padding:24px;}
+  .card{background:linear-gradient(180deg,var(--card),#071028);padding:28px;border-radius:14px;box-shadow:0 10px 30px rgba(2,6,23,0.7);max-width:720px;width:100%;text-align:center;}
+  h1{margin:0 0 8px;font-size:20px}
+  p{margin:0 0 18px;color:var(--muted)}
+  .bulb-wrap{display:flex;align-items:center;justify-content:center;gap:20px;flex-direction:column;}
+  .bulb{
+    width:160px;height:220px;display:block;
+    transition:filter .25s ease, transform .25s ease;
+  }
+  .bulb.on{filter:drop-shadow(0 12px 40px rgba(255,209,102,0.28)); transform:translateY(-4px);}
+  /* switch */
+  .switch{display:inline-flex;align-items:center;gap:12px;}
+  .toggle{
+    width:64px;height:36px;background:#0b1220;border-radius:999px;padding:4px;display:inline-flex;align-items:center;cursor:pointer;box-shadow:inset 0 2px 6px rgba(2,6,23,0.6);
+    transition:background .18s ease;
+  }
+  .knob{width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 6px 14px rgba(2,6,23,0.5);transform:translateX(0);transition:transform .18s ease;}
+  .toggle.on{background:linear-gradient(90deg,#ffe29a,#ffc86b);}
+  .toggle.on .knob{transform:translateX(28px);}
+  .label{font-size:14px;color:var(--muted)}
+  .footer{margin-top:16px;font-size:13px;opacity:.85}
+  /* decorative glow */
+  .glow{position:relative}
+  .glow::after{content:"";position:absolute;left:50%;top:12%;transform:translateX(-50%);width:220px;height:220px;border-radius:50%;filter:blur(30px);opacity:0;transition:opacity .2s ease;background:radial-gradient(circle at 50% 40%, rgba(255,214,102,0.25), rgba(255,214,102,0.06));}
+  .glow.on::after{opacity:1;}
+  /* small accessibility focus */
+  .toggle:focus{outline:3px solid rgba(100,150,255,0.16);outline-offset:3px;border-radius:999px;}
+  .controls{display:flex;gap:12px;align-items:center;justify-content:center;margin-top:12px;}
+  button.btn{background:transparent;border:1px solid rgba(255,255,255,0.06);padding:8px 12px;border-radius:8px;color:inherit;cursor:pointer}
+</style>
+</head>
+<body>
+  <div class="card" role="main">
+    <h1>Light Switch</h1>
+    <p>Click the switch or press <strong>Space</strong> to toggle the bulb on/off.</p>
+
+    <div class="bulb-wrap">
+      <div id="glow" class="glow">
+        <!-- SVG lightbulb -->
+        <svg id="bulb" class="bulb" viewBox="0 0 64 88" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" role="img">
+          <defs>
+            <linearGradient id="g1" x1="0" x2="1">
+              <stop offset="0%" stop-color="#fff8d6"/>
+              <stop offset="60%" stop-color="#fff1a8"/>
+              <stop offset="100%" stop-color="#ffd166"/>
+            </linearGradient>
+            <linearGradient id="g2" x1="0" x2="1">
+              <stop offset="0%" stop-color="#8b9bbf"/>
+              <stop offset="100%" stop-color="#5b6b8f"/>
+            </linearGradient>
+          </defs>
+          <g transform="translate(0,2)">
+            <ellipse cx="32" cy="24" rx="20" ry="18" fill="url(#g1)" opacity="0.18"/>
+            <path id="glass" d="M32 0c10 0 18 8 18 18 0 9-6 13-6 22 0 6-5 11-12 11s-12-5-12-11c0-9-6-13-6-22C14 8 22 0 32 0z" fill="#f8f4d9" stroke="#ecd98a" stroke-width="0.6"/>
+            <path id="fil" d="M22 52h20v8c0 2-2 4-4 4H26c-2 0-4-2-4-4v-8z" fill="url(#g2)"/>
+            <rect x="26" y="64" width="12" height="6" rx="1" fill="#404b5c"/>
+            <rect x="24" y="70" width="16" height="6" rx="1" fill="#2b3038"/>
+            <circle cx="26" cy="22" r="2.5" fill="#fff9d9" opacity="0.9"/>
+            <circle cx="42" cy="14" r="1.8" fill="#fff9d9" opacity="0.7"/>
+          </g>
+        </svg>
+      </div>
+
+      <div class="switch" aria-hidden="false">
+        <div id="toggle" class="toggle" role="switch" tabindex="0" aria-checked="false" aria-label="Light switch">
+          <div class="knob" id="knob"></div>
+        </div>
+        <div class="label" id="stateLabel">Off</div>
+      </div>
+
+      <div class="controls">
+        <button class="btn" id="onBtn" type="button">Turn On</button>
+        <button class="btn" id="offBtn" type="button">Turn Off</button>
+      </div>
+    </div>
+
+    <div class="footer">Tip: Press Space to toggle. This is a safe local demo — no data leaves your device.</div>
+  </div>
+
+<script>
+(function(){
+  const toggle = document.getElementById('toggle');
+  const bulb = document.getElementById('bulb');
+  const glow = document.getElementById('glow');
+  const stateLabel = document.getElementById('stateLabel');
+  const onBtn = document.getElementById('onBtn');
+  const offBtn = document.getElementById('offBtn');
+
+  let isOn = false;
+
+  function updateUI(){
+    if(isOn){
+      toggle.classList.add('on');
+      bulb.classList.add('on');
+      glow.classList.add('on');
+      stateLabel.textContent = 'On';
+      toggle.setAttribute('aria-checked','true');
+    } else {
+      toggle.classList.remove('on');
+      bulb.classList.remove('on');
+      glow.classList.remove('on');
+      stateLabel.textContent = 'Off';
+      toggle.setAttribute('aria-checked','false');
+    }
+  }
+
+  function toggleLight(){
+    isOn = !isOn;
+    updateUI();
+  }
+
+  // click
+  toggle.addEventListener('click', toggleLight);
+  // keyboard (Space/Enter)
+  toggle.addEventListener('keydown', function(e){
+    if(e.code === 'Space' || e.key === ' ' || e.key === 'Enter'){
+      e.preventDefault();
+      toggleLight();
+    }
+  });
+  // buttons
+  onBtn.addEventListener('click', function(){ if(!isOn){ isOn=true; updateUI(); }});
+  offBtn.addEventListener('click', function(){ if(isOn){ isOn=false; updateUI(); }});
+
+  // global space toggle
+  window.addEventListener('keydown', function(e){
+    if(e.code === 'Space' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA'){
+      e.preventDefault();
+      toggleLight();
+    }
+  });
+
+  // initial state
+  updateUI();
+})();
+</script>
+</body>
+</html>
+"""
+
+path = "/mnt/data/light_switch.html"
+with open(path, "w", encoding="utf-8") as f:
+    f.write(html)
+
+# Provide the path to the saved file for the user to download
+path
